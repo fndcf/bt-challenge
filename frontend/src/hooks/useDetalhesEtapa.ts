@@ -8,6 +8,7 @@ import { useEtapaInscricoes, type ComLoading } from "./useEtapaInscricoes";
 import { useEtapaChaves } from "./useEtapaChaves";
 import { useEtapaUI, type AbaEtapa } from "./useEtapaUI";
 import { FormacaoManualEquipeDTO } from "@/types/teams";
+import { FormacaoDuplaManual } from "@/types/etapa";
 
 export type { EtapaComInscricoes, AbaEtapa };
 
@@ -48,7 +49,7 @@ interface UseDetalhesEtapaReturn {
     formacoes: FormacaoManualEquipeDTO[]
   ) => Promise<void>;
   handleGerarDuplasManual: (
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDuplaManual[]
   ) => Promise<void>;
   handleApagarChaves: () => Promise<void>;
   isFormacaoManual: boolean;

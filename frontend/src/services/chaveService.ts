@@ -11,6 +11,7 @@ import {
   ConfrontoEliminatorio,
   TipoFase,
 } from "../types/chave";
+import { FormacaoDuplaManual } from "../types/etapa";
 import { handleError } from "../utils/errorHandler";
 import logger from "../utils/logger";
 import { IChaveService } from "./interfaces/IChaveService";
@@ -51,7 +52,7 @@ class ChaveService implements IChaveService {
    */
   async formarDuplasManual(
     etapaId: string,
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDuplaManual[]
   ): Promise<ResultadoGeracaoChaves> {
     try {
       const response = await apiClient.post<ResultadoGeracaoChaves>(

@@ -184,6 +184,13 @@ export interface AtualizarEtapaDTO {
   melhorDe3Eliminatoria?: boolean;
 }
 
+/** Dupla montada pelo organizador (Dupla Fixa manual); cabecaDeChave = ordem 1, 2... */
+export interface FormacaoDuplaManual {
+  jogador1Id: string;
+  jogador2Id: string;
+  cabecaDeChave?: number;
+}
+
 export interface InscreverJogadorDTO {
   jogadorId: string;
 }

@@ -150,7 +150,13 @@ interface CartaoFormacaoProps {
   tamanho: number;
   isMisto: boolean;
   onRemover: (jogadorId: string) => void;
+  /** Ação abaixo dos jogadores (ex.: marcar cabeça de chave) */
+  rodape?: React.ReactNode;
 }
+
+const Rodape = styled.div`
+  padding: 0 ${theme.spacing[3]} ${theme.spacing[3]};
+`;
 
 export const CartaoFormacao: React.FC<CartaoFormacaoProps> = ({
   formato,
@@ -159,6 +165,7 @@ export const CartaoFormacao: React.FC<CartaoFormacaoProps> = ({
   tamanho,
   isMisto,
   onRemover,
+  rodape,
 }) => {
   const completa = jogadores.length === tamanho;
 
@@ -195,6 +202,7 @@ export const CartaoFormacao: React.FC<CartaoFormacaoProps> = ({
           </Vaga>
         ))}
       </Vagas>
+      {rodape && <Rodape>{rodape}</Rodape>}
     </Cartao>
   );
 };

@@ -285,6 +285,7 @@ const DetalhesEtapa: React.FC = () => {
             <DuplasManuaisTab
               inscricoes={etapa.inscricoes || []}
               isMisto={etapa.genero === "misto"}
+              grupoUnico={etapa.grupoUnico}
               inscricoesAbertas={etapa.status === StatusEtapa.INSCRICOES_ABERTAS}
               onConfirm={(formacoes) =>
                 comLoading("Gerando duplas e chaves...", () =>

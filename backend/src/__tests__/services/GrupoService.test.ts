@@ -511,6 +511,33 @@ describe("GrupoService", () => {
     });
   });
 
+  describe("criarGrupos - cabeças escolhidas por dupla (formação manual)", () => {
+    it("põe cada dupla cabeça num grupo, na ordem escolhida, sem olhar cabeças por jogador", async () => {
+      const duplas = Array.from({ length: 9 }, (_, i) =>
+        createDuplaFixture({ id: `dupla-${i + 1}`, jogador1Id: `j-${i + 1}` })
+      );
+      mockGrupoRepository.criarEmLote.mockImplementation(async (dtos: any[]) =>
+        dtos.map((dto, idx) =>
+          createGrupoFixture({ id: `grupo-${idx + 1}`, nome: dto.nome, ordem: dto.ordem })
+        )
+      );
+      mockDuplaRepository.atualizarEmLote.mockResolvedValue(undefined);
+
+      // 9 duplas = 3 grupos; cabeças na ordem 7, 2, 5
+      await grupoService.criarGrupos(TEST_ETAPA_ID, TEST_ARENA_ID, duplas, 3, false, [
+        "dupla-7",
+        "dupla-2",
+        "dupla-5",
+      ]);
+
+      expect(cabecaDeChaveService.obterIdsCabecas).not.toHaveBeenCalled();
+      const grupos = mockGrupoRepository.criarEmLote.mock.calls[0][0];
+      expect(grupos.map((g: any) => g.duplas[0])).toEqual(["dupla-7", "dupla-2", "dupla-5"]);
+      // Todas as duplas distribuídas, cada uma uma vez
+      expect(grupos.flatMap((g: any) => g.duplas).sort()).toEqual(duplas.map((d) => d.id).sort());
+    });
+  });
+
   describe("criarGrupos - grupo único", () => {
     it("deve criar um único grupo com todas as duplas quando grupoUnico=true", async () => {
       const duplas = [

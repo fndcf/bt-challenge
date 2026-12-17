@@ -16,6 +16,10 @@ import { Partida, StatusPartida } from "../models/Partida";
 import { Jogador } from "../models/Jogador";
 import { ConfrontoEliminatorio, TipoFase } from "../models/Eliminatoria";
 import { BadRequestError } from "../utils/errors";
+import {
+  FormacaoDupla,
+  ordenarCabecasDeChave,
+} from "../utils/cabecasDuplaManual";
 
 // Services especializados
 import duplaService, { IDuplaService } from "./DuplaService";
@@ -59,7 +63,7 @@ export interface IChaveService {
   gerarChavesComDuplasManual(
     etapaId: string,
     arenaId: string,
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDupla[]
   ): Promise<{ duplas: Dupla[]; grupos: Grupo[]; partidas: Partida[] }>;
 
   excluirChaves(etapaId: string, arenaId: string): Promise<void>;
@@ -225,7 +229,7 @@ export class ChaveService implements IChaveService {
   async gerarChavesComDuplasManual(
     etapaId: string,
     arenaId: string,
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDupla[]
   ): Promise<{ duplas: Dupla[]; grupos: Grupo[]; partidas: Partida[] }> {
     try {
       // Validar etapa
@@ -234,6 +238,9 @@ export class ChaveService implements IChaveService {
         throw new Error("Etapa não encontrada");
       }
       this.validarEtapaParaGeracaoChaves(etapa);
+
+      // Cabeças de chave conferidas antes de gravar qualquer coisa
+      const cabecas = ordenarCabecasDeChave(formacoes, etapa.grupoUnico);
 
       // Buscar inscrições
       const inscricoes = await etapaService.listarInscricoes(etapaId, arenaId);
@@ -273,13 +280,23 @@ export class ChaveService implements IChaveService {
       ]);
       await estatisticasJogadorService.criarEmLote(estatisticasDTOs);
 
-      // Criar grupos
+      // Cabeças: a dupla criada com os mesmos jogadores, na ordem escolhida
+      const mesmaDupla = (dupla: Dupla, formacao: FormacaoDupla) => {
+        const ids = [dupla.jogador1Id, dupla.jogador2Id];
+        return ids.includes(formacao.jogador1Id) && ids.includes(formacao.jogador2Id);
+      };
+      const cabecasDuplaIds = cabecas
+        .map((c) => duplas.find((d) => mesmaDupla(d, c))?.id)
+        .filter((id): id is string => Boolean(id));
+
+      // Criar grupos (cada cabeça num grupo diferente)
       const grupos = await this.grupos.criarGrupos(
         etapaId,
         arenaId,
         duplas,
         etapa.jogadoresPorGrupo,
-        etapa.grupoUnico
+        etapa.grupoUnico,
+        cabecasDuplaIds
       );
 
       // Gerar partidas

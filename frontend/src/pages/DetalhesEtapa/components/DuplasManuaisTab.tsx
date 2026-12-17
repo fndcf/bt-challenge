@@ -1,5 +1,8 @@
 /**
  * Tab para formação manual de duplas no formato DUPLA FIXA
+ *
+ * O organizador monta as duplas e pode marcar cabeças de chave: uma por
+ * grupo, na ordem em que marcou (a 1ª vai para o Grupo A, a 2ª para o B...).
  */
 
 import React, { useMemo, useState } from "react";
@@ -9,22 +12,23 @@ import {
   JogadoresDisponiveis,
 } from "@/components/etapas/FormacaoManual";
 import { AcoesChaves } from "@/components/torneio";
-import { Alert, Button } from "@/components/ui";
-import { FormatoEtapa, Inscricao } from "@/types/etapa";
+import { Alert, Badge, Button } from "@/components/ui";
+import { FormacaoDuplaManual, FormatoEtapa, Inscricao } from "@/types/etapa";
 import { Cartao } from "@/components/layout/Pagina";
+import { distribuirEmGrupos } from "@/utils/etapa";
 import { getMensagemErro } from "@/utils/erro";
 
 interface DuplasManuaisTabProps {
   inscricoes: Inscricao[];
   isMisto?: boolean;
+  /** Grupo único: todas as duplas jogam juntas, sem cabeça de chave */
+  grupoUnico?: boolean;
   /**
    * Inscrições abertas: a lista (e a quantidade de duplas) ainda pode mudar
    * e o backend só gera chaves com elas encerradas. Nada pode ser montado.
    */
   inscricoesAbertas?: boolean;
-  onConfirm: (
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
-  ) => Promise<void>;
+  onConfirm: (formacoes: FormacaoDuplaManual[]) => Promise<void>;
 }
 
 const JOGADORES_POR_DUPLA = 2;
@@ -32,6 +36,7 @@ const JOGADORES_POR_DUPLA = 2;
 export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
   inscricoes,
   isMisto = false,
+  grupoUnico = false,
   inscricoesAbertas = false,
   onConfirm,
 }) => {
@@ -45,10 +50,15 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
   );
   const numDuplas = Math.floor(confirmadas.length / JOGADORES_POR_DUPLA);
 
+  // Uma cabeça por grupo (mesma conta de grupos do backend)
+  const maxCabecas = grupoUnico ? 0 : distribuirEmGrupos(numDuplas).length;
+
   // Cada dupla é a lista de ids dos seus jogadores
   const duplasVazias = (): string[][] =>
     Array.from({ length: numDuplas }, () => []);
   const [duplas, setDuplas] = useState<string[][]>(duplasVazias);
+  // Índices das duplas cabeça de chave, na ordem em que foram marcadas
+  const [cabecas, setCabecas] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,8 +79,20 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
     setError(null);
   };
 
+  const removerJogador = (indice: number, jogadorId: string) => {
+    alterarDupla(indice, (atual) => atual.filter((id) => id !== jogadorId));
+    // Dupla incompleta deixa de ser cabeça
+    setCabecas((prev) => prev.filter((i) => i !== indice));
+  };
+
+  const alternarCabeca = (indice: number) =>
+    setCabecas((prev) =>
+      prev.includes(indice) ? prev.filter((i) => i !== indice) : [...prev, indice]
+    );
+
   const limparTudo = () => {
     setDuplas(duplasVazias());
+    setCabecas([]);
     setError(null);
   };
 
@@ -96,13 +118,38 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
 
     try {
       await onConfirm(
-        duplas.map(([jogador1Id, jogador2Id]) => ({ jogador1Id, jogador2Id }))
+        duplas.map(([jogador1Id, jogador2Id], indice) => {
+          const ordem = cabecas.indexOf(indice);
+          return ordem === -1
+            ? { jogador1Id, jogador2Id }
+            : { jogador1Id, jogador2Id, cabecaDeChave: ordem + 1 };
+        })
       );
     } catch (err) {
       setError(getMensagemErro(err, "Erro ao formar duplas"));
     } finally {
       setLoading(false);
     }
+  };
+
+  const rodapeCabeca = (indice: number) => {
+    if (maxCabecas === 0) return undefined;
+    const completa = duplas[indice].length === JOGADORES_POR_DUPLA;
+    const marcada = cabecas.includes(indice);
+    const noLimite = cabecas.length >= maxCabecas;
+
+    return (
+      <Button
+        size="sm"
+        variant={marcada ? "secondary" : "outline"}
+        fullWidth
+        aria-pressed={marcada}
+        disabled={inscricoesAbertas || !completa || (!marcada && noLimite)}
+        onClick={() => alternarCabeca(indice)}
+      >
+        {marcada ? "Tirar cabeça de chave" : "Marcar como cabeça de chave"}
+      </Button>
+    );
   };
 
   return (
@@ -116,6 +163,8 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
         <Alert title={`Formação Manual - ${numDuplas} duplas de 2 jogadores`}>
           Clique nos jogadores disponíveis para adicioná-los a uma dupla.
           {isMisto && " Cada dupla deve ter 1 jogador masculino e 1 feminino."}
+          {maxCabecas > 0 &&
+            ` Cabeças de chave: até ${maxCabecas}, uma por grupo (a 1ª marcada vai para o Grupo A, a 2ª para o B...). ${cabecas.length} / ${maxCabecas} marcada(s).`}
         </Alert>
       )}
 
@@ -126,21 +175,31 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
       )}
 
       <GradeFormacao>
-        {duplas.map((dupla, indice) => (
-          <CartaoFormacao
-            key={indice}
-            formato={FormatoEtapa.DUPLA_FIXA}
-            titulo={<span>{`Dupla ${indice + 1}`}</span>}
-            jogadores={dupla.map((id) => porJogador.get(id))}
-            tamanho={JOGADORES_POR_DUPLA}
-            isMisto={isMisto}
-            onRemover={(jogadorId) =>
-              alterarDupla(indice, (atual) =>
-                atual.filter((id) => id !== jogadorId)
-              )
-            }
-          />
-        ))}
+        {duplas.map((dupla, indice) => {
+          const ordem = cabecas.indexOf(indice);
+          return (
+            <CartaoFormacao
+              key={indice}
+              formato={FormatoEtapa.DUPLA_FIXA}
+              titulo={
+                <span>
+                  {`Dupla ${indice + 1}`}
+                  {ordem !== -1 && (
+                    <>
+                      {" "}
+                      <Badge tom="aviso">{`Cabeça ${ordem + 1}`}</Badge>
+                    </>
+                  )}
+                </span>
+              }
+              jogadores={dupla.map((id) => porJogador.get(id))}
+              tamanho={JOGADORES_POR_DUPLA}
+              isMisto={isMisto}
+              onRemover={(jogadorId) => removerJogador(indice, jogadorId)}
+              rodape={rodapeCabeca(indice)}
+            />
+          );
+        })}
       </GradeFormacao>
 
       <JogadoresDisponiveis

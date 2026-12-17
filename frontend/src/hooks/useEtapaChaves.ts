@@ -3,7 +3,7 @@
  */
 
 import { useCallback } from "react";
-import { Etapa, FormatoEtapa, TipoFormacaoEquipe, TipoFormacaoDupla } from "@/types/etapa";
+import { Etapa, FormacaoDuplaManual, FormatoEtapa, TipoFormacaoEquipe, TipoFormacaoDupla } from "@/types/etapa";
 import { getChaveService, getReiDaPraiaService, getSuperXService, getTeamsService } from "@/services";
 import { FormacaoManualEquipeDTO } from "@/types/teams";
 import logger from "@/utils/logger";
@@ -28,7 +28,7 @@ export interface UseEtapaChavesParams {
 export interface UseEtapaChavesReturn {
   handleGerarChaves: () => Promise<void>;
   handleGerarChavesManual: (formacoes: FormacaoManualEquipeDTO[]) => Promise<void>;
-  handleGerarDuplasManual: (formacoes: { jogador1Id: string; jogador2Id: string }[]) => Promise<void>;
+  handleGerarDuplasManual: (formacoes: FormacaoDuplaManual[]) => Promise<void>;
   handleApagarChaves: () => Promise<void>;
   isFormacaoManual: boolean;
   isFormacaoManualDupla: boolean;
@@ -191,7 +191,7 @@ export const useEtapaChaves = ({
    * Gerar duplas manualmente (DUPLA FIXA com formação manual)
    */
   const handleGerarDuplasManual = useCallback(async (
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDuplaManual[]
   ) => {
     if (!etapa || !isDuplaFixa) return;
 

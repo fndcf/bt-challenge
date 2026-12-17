@@ -10,6 +10,7 @@ import {
   ConfrontoEliminatorio,
   TipoFase,
 } from "@/types/chave";
+import { FormacaoDuplaManual } from "@/types/etapa";
 
 export interface IChaveService {
   /**
@@ -27,7 +28,7 @@ export interface IChaveService {
    */
   formarDuplasManual(
     etapaId: string,
-    formacoes: { jogador1Id: string; jogador2Id: string }[]
+    formacoes: FormacaoDuplaManual[]
   ): Promise<ResultadoGeracaoChaves>;
 
   /**

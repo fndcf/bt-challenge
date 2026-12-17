@@ -107,6 +107,39 @@ test.describe("Formação manual", () => {
     await expect(page.getByRole("table", { name: "Classificação do Grupo A" })).toBeVisible();
   });
 
+  test("marca duplas cabeça de chave e cada uma fica num grupo", { tag: "@p1" }, async ({ page, api, demo }) => {
+    // 12 jogadoras = 6 duplas = 2 grupos: até 2 cabeças
+    const jogadoras = demo.jogadores.femininos.slice(0, 12);
+    const etapa = await criarEtapa(
+      api,
+      { nome: nomeUnico("E2E Cabeças Manuais"), formato: "dupla_fixa", tipoFormacaoDupla: "manual", jogadoresPorGrupo: 3, genero: "feminino" },
+      jogadoras
+    );
+
+    await page.goto(`/admin/etapas/${etapa.id}`);
+    await page.getByRole("tab", { name: "Duplas Manuais" }).click();
+    // Clique em ordem: Dupla 1 = jogadoras 0 e 1, Dupla 2 = 2 e 3...
+    for (const j of jogadoras) {
+      await page.getByRole("button", { name: new RegExp(`^${j.nome}`) }).filter({ visible: true }).first().click();
+    }
+    const marcar = page.getByRole("button", { name: "Marcar como cabeça de chave" });
+    await marcar.nth(1).click(); // Dupla 2 → Cabeça 1 → Grupo A
+    await marcar.nth(0).click(); // Dupla 1 → Cabeça 2 → Grupo B
+    await expect(page.getByText("Cabeça 2")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Marcar como cabeça de chave" }).first()).toBeDisabled();
+
+    await page.getByRole("button", { name: "Confirmar Duplas e Gerar Chaves" }).click();
+    const dialogo = page.getByRole("dialog");
+    if (await dialogo.isVisible()) await dialogo.getByRole("button", { name: /Confirmar|Gerar/ }).click();
+
+    await page.getByRole("tab", { name: /Chaves/ }).click();
+    const grupoA = page.getByRole("table", { name: "Classificação do Grupo A" });
+    const grupoB = page.getByRole("table", { name: "Classificação do Grupo B" });
+    await expect(grupoA).toContainText(jogadoras[2].nome);
+    await expect(grupoB).toContainText(jogadoras[0].nome);
+    await expect(grupoA).not.toContainText(jogadoras[0].nome);
+  });
+
   test("não deixa montar duplas com as inscrições abertas", { tag: "@p1" }, async ({ page, api, demo }) => {
     const jogadoras = demo.jogadores.femininos.slice(0, 6);
     const etapa = await criarEtapa(

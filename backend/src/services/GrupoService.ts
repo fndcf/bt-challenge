@@ -28,7 +28,8 @@ export interface IGrupoService {
     arenaId: string,
     duplas: Dupla[],
     duplasPorGrupo: number,
-    grupoUnico?: boolean
+    grupoUnico?: boolean,
+    cabecasDuplaIds?: string[]
   ): Promise<Grupo[]>;
 
   buscarPorEtapa(etapaId: string, arenaId: string): Promise<Grupo[]>;
@@ -60,7 +61,12 @@ export class GrupoService implements IGrupoService {
     arenaId: string,
     duplas: Dupla[],
     _duplasPorGrupo: number,
-    grupoUnico?: boolean
+    grupoUnico?: boolean,
+    /**
+     * Duplas cabeça de chave, em ordem (formação manual). Sem isso, a dupla
+     * é cabeça quando um dos jogadores foi marcado como cabeça na etapa.
+     */
+    cabecasDuplaIds?: string[]
   ): Promise<Grupo[]> {
     try {
       const grupos: Grupo[] = [];
@@ -71,25 +77,30 @@ export class GrupoService implements IGrupoService {
         : calcularDistribuicaoGrupos(duplas.length);
       const qtdGrupos = distribuicao.length;
 
-      // Obter cabeças de chave para distribuição equilibrada
-      const cabecasIds = await cabecaDeChaveService.obterIdsCabecas(
-        arenaId,
-        etapaId
-      );
-
-      // Separar duplas com cabeças de chave das normais
+      // Separar duplas cabeça de chave das normais
       const duplasComCabecas: Dupla[] = [];
       const duplasNormais: Dupla[] = [];
 
-      for (const dupla of duplas) {
-        const temCabeca =
-          cabecasIds.includes(dupla.jogador1Id) ||
-          cabecasIds.includes(dupla.jogador2Id);
-
-        if (temCabeca) {
-          duplasComCabecas.push(dupla);
-        } else {
-          duplasNormais.push(dupla);
+      if (cabecasDuplaIds) {
+        // Formação manual: a ordem escolhida define o grupo (1ª no A, 2ª no B...)
+        for (const id of cabecasDuplaIds) {
+          const dupla = duplas.find((d) => d.id === id);
+          if (dupla) duplasComCabecas.push(dupla);
+        }
+        duplasNormais.push(
+          ...duplas.filter((d) => !cabecasDuplaIds.includes(d.id))
+        );
+      } else {
+        // Cabeças marcados por jogador na etapa
+        const cabecasIds = await cabecaDeChaveService.obterIdsCabecas(
+          arenaId,
+          etapaId
+        );
+        for (const dupla of duplas) {
+          const temCabeca =
+            cabecasIds.includes(dupla.jogador1Id) ||
+            cabecasIds.includes(dupla.jogador2Id);
+          (temCabeca ? duplasComCabecas : duplasNormais).push(dupla);
         }
       }
 

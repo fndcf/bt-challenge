@@ -257,7 +257,8 @@ describe("InscricoesTab", () => {
 
 describe("DuplasManuaisTab", () => {
   const escolher = (nome: string) =>
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${nome}`) }));
+    // (?!\d): "Jogador 1" não pode pegar "Jogador 10"
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${nome}(?!\\d)`) }));
 
   it("monta as duplas na ordem dos cliques e confirma", async () => {
     const onConfirm = jest.fn().mockResolvedValue(undefined);
@@ -283,6 +284,68 @@ describe("DuplasManuaisTab", () => {
         { jogador1Id: "jog-2", jogador2Id: "jog-4" },
       ])
     );
+  });
+
+  describe("cabeças de chave", () => {
+    // 12 inscritos = 6 duplas = 2 grupos: até 2 cabeças
+    const montarSeisDuplas = () =>
+      Array.from({ length: 12 }, (_, i) => `Jogador ${i + 1}`).forEach(escolher);
+    const marcar = () =>
+      screen.getAllByRole("button", { name: "Marcar como cabeça de chave" });
+
+    it("marca uma por grupo e envia a ordem em que foram marcadas", async () => {
+      const onConfirm = jest.fn().mockResolvedValue(undefined);
+      render(
+        <DuplasManuaisTab
+          inscricoes={Array.from({ length: 12 }, (_, i) => inscricao(i + 1))}
+          onConfirm={onConfirm}
+        />
+      );
+      montarSeisDuplas();
+
+      fireEvent.click(marcar()[1]); // Dupla 2 → Cabeça 1
+      fireEvent.click(marcar()[0]); // Dupla 1 → Cabeça 2
+      expect(screen.getByText("Cabeça 1")).toBeInTheDocument();
+      expect(screen.getByText("Cabeça 2")).toBeInTheDocument();
+      // Limite de 2 (2 grupos): as outras não podem mais ser marcadas
+      marcar().forEach((botao) => expect(botao).toBeDisabled());
+
+      fireEvent.click(screen.getByText("Confirmar Duplas e Gerar Chaves"));
+      await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+      const formacoes = onConfirm.mock.calls[0][0];
+      expect(formacoes[1]).toEqual({ jogador1Id: "jog-3", jogador2Id: "jog-4", cabecaDeChave: 1 });
+      expect(formacoes[0]).toEqual({ jogador1Id: "jog-1", jogador2Id: "jog-2", cabecaDeChave: 2 });
+      expect(formacoes[2]).toEqual({ jogador1Id: "jog-5", jogador2Id: "jog-6" });
+    });
+
+    it("dupla que perde um jogador deixa de ser cabeça", () => {
+      render(
+        <DuplasManuaisTab
+          inscricoes={Array.from({ length: 12 }, (_, i) => inscricao(i + 1))}
+          onConfirm={jest.fn()}
+        />
+      );
+      montarSeisDuplas();
+      fireEvent.click(marcar()[0]);
+      expect(screen.getByText("Cabeça 1")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByLabelText("Remover Jogador 1"));
+
+      expect(screen.queryByText("Cabeça 1")).not.toBeInTheDocument();
+    });
+
+    it("grupo único não tem cabeça de chave", () => {
+      render(
+        <DuplasManuaisTab
+          inscricoes={Array.from({ length: 12 }, (_, i) => inscricao(i + 1))}
+          grupoUnico
+          onConfirm={jest.fn()}
+        />
+      );
+      montarSeisDuplas();
+
+      expect(screen.queryByRole("button", { name: /cabeça de chave/ })).not.toBeInTheDocument();
+    });
   });
 
   it("com inscrições abertas não deixa montar nem confirmar", () => {
