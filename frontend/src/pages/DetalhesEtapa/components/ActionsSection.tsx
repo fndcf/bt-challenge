@@ -7,11 +7,14 @@ import { Download } from "lucide-react";
 import styled from "styled-components";
 import { Alert, Button } from "@/components/ui";
 import { theme } from "@/styles/theme";
-import { Etapa, StatusEtapa } from "@/types/etapa";
+import { Etapa, Inscricao, StatusEtapa } from "@/types/etapa";
 import { Cartao, CartaoTitulo } from "@/components/layout/Pagina";
+import { motivoParaNaoEncerrar } from "@/utils/encerrarInscricoes";
 
 interface ActionsSectionProps {
   etapa: Etapa;
+  /** Para conferir homens e mulheres na etapa mista antes de encerrar */
+  inscricoes?: Inscricao[];
   isReiDaPraia: boolean;
   isSuperX?: boolean;
   isTeams?: boolean;
@@ -23,6 +26,8 @@ interface ActionsSectionProps {
   onSubstituirJogador?: () => void;
   onExportarSumula?: () => void;
   exportandoSumula?: boolean;
+  /** Texto do botão de gerar (ex.: "Montar Duplas" na formação manual) */
+  textoGerar?: string;
 }
 
 const Acoes = styled.div`
@@ -37,18 +42,9 @@ const Acoes = styled.div`
   }
 `;
 
-/** "Próximos valores válidos: 8 ou 12" quando o total não fecha múltiplos */
-const proximosValidos = (total: number, multiplo: number): string | null =>
-  total > 0 && total % multiplo !== 0
-    ? `Próximos valores válidos: ${
-        Math.floor(total / multiplo) * multiplo
-      } ou ${Math.ceil(total / multiplo) * multiplo}`
-    : null;
-
 export const ActionsSection: React.FC<ActionsSectionProps> = ({
   etapa,
-  isReiDaPraia,
-  isSuperX = false,
+  inscricoes,
   isTeams = false,
   onAbrirInscricoes,
   onEncerrarInscricoes,
@@ -58,11 +54,19 @@ export const ActionsSection: React.FC<ActionsSectionProps> = ({
   onSubstituirJogador,
   onExportarSumula,
   exportandoSumula = false,
+  textoGerar,
 }) => {
   const { totalInscritos, maxJogadores, chavesGeradas } = etapa;
   const inscricoesAbertas = etapa.status === StatusEtapa.INSCRICOES_ABERTAS;
   const podeGerar =
     etapa.status === StatusEtapa.INSCRICOES_ENCERRADAS && !chavesGeradas;
+
+  // Mesmas contas da geração: se fecha, as chaves saem
+  const motivoNaoEncerrar = inscricoesAbertas
+    ? motivoParaNaoEncerrar(etapa, inscricoes)
+    : null;
+  const encerraComMenos =
+    inscricoesAbertas && !motivoNaoEncerrar && totalInscritos < maxJogadores;
 
   const inscritosCompletos = totalInscritos === maxJogadores;
   const faltam = (maxJogadores || 0) - totalInscritos;
@@ -72,70 +76,19 @@ export const ActionsSection: React.FC<ActionsSectionProps> = ({
 
   const alvo = isTeams ? "Equipes" : "Chaves";
 
-  const renderRegraInscricao = () => {
-    if (!inscricoesAbertas) return null;
-
-    if (isTeams) {
-      const multiplo = etapa.varianteTeams || 4;
-      const proximos = proximosValidos(totalInscritos, multiplo);
-      return (
-        <Alert title={`Teams ${etapa.varianteTeams}`}>
-          <p>
-            {`O número de jogadores deve ser múltiplo de ${multiplo} para formar equipes completas. Atualmente: ${totalInscritos} jogadores.`}
-          </p>
-          {proximos && <p>{proximos}</p>}
-        </Alert>
-      );
-    }
-
-    if (isSuperX) {
-      if (totalInscritos >= maxJogadores) return null;
-      return (
-        <Alert title={`Super ${etapa.varianteSuperX}`}>
-          {`Você precisa de exatamente ${maxJogadores} jogadores inscritos para encerrar as inscrições. Atualmente: ${totalInscritos}/${maxJogadores}.`}
-        </Alert>
-      );
-    }
-
-    if (isReiDaPraia) {
-      if (totalInscritos < 8) {
-        return (
-          <Alert title="Rei da Praia">
-            Você precisa de pelo menos 8 jogadores inscritos (múltiplo de 4)
-            para encerrar as inscrições.
-          </Alert>
-        );
-      }
-      const proximos = proximosValidos(totalInscritos, 4);
-      return (
-        proximos && (
-          <Alert title="Rei da Praia">
-            <p>
-              {`Você tem ${totalInscritos} jogadores. O número deve ser múltiplo de 4 para formar grupos completos.`}
-            </p>
-            <p>{proximos}</p>
-          </Alert>
-        )
-      );
-    }
-
-    return (
-      totalInscritos < 4 && (
-        <Alert>
-          Você precisa de pelo menos 4 jogadores inscritos (número par) para
-          encerrar as inscrições.
-        </Alert>
-      )
-    );
-  };
-
   return (
     <Cartao>
       <CartaoTitulo>Ações Administrativas</CartaoTitulo>
 
       <Acoes>
-        {inscricoesAbertas && totalInscritos >= 4 && (
-          <Button onClick={onEncerrarInscricoes}>Encerrar Inscrições</Button>
+        {inscricoesAbertas && (
+          <Button
+            onClick={onEncerrarInscricoes}
+            disabled={!!motivoNaoEncerrar}
+            title={motivoNaoEncerrar ?? undefined}
+          >
+            Encerrar Inscrições
+          </Button>
         )}
 
         {podeGerar && (
@@ -145,7 +98,7 @@ export const ActionsSection: React.FC<ActionsSectionProps> = ({
               disabled={!inscritosCompletos}
               title={inscritosCompletos ? undefined : mensagemIncompleto}
             >
-              {`Gerar ${alvo}`}
+              {textoGerar ?? `Gerar ${alvo}`}
             </Button>
             <Button variant="outline" onClick={onAbrirInscricoes}>
               Reabrir Inscrições
@@ -178,7 +131,17 @@ export const ActionsSection: React.FC<ActionsSectionProps> = ({
         )}
       </Acoes>
 
-      {renderRegraInscricao()}
+      {motivoNaoEncerrar && (
+        <Alert title="Ainda não dá para encerrar as inscrições">
+          {motivoNaoEncerrar}
+        </Alert>
+      )}
+
+      {encerraComMenos && (
+        <Alert title="Vagas não preenchidas">
+          {`A etapa está configurada para ${maxJogadores} jogadores e tem ${totalInscritos} inscritos. Se encerrar agora, ela passa a ter ${totalInscritos} jogadores.`}
+        </Alert>
+      )}
 
       {podeGerar && !inscritosCompletos && (
         <Alert variant="warning" title="Inscrições incompletas">

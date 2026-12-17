@@ -58,6 +58,7 @@ jest.mock("../../repositories/firebase/ConfrontoEliminatorioRepository", () => (
 }));
 
 import { EtapaService } from "../../services/EtapaService";
+import { BadRequestError } from "../../utils/errors";
 import {
   createMockEtapaRepository,
   createMockInscricaoRepository,
@@ -528,6 +529,8 @@ describe("EtapaService", () => {
     it("deve encerrar inscrições com sucesso", async () => {
       const etapa = createEtapaFixture({
         status: StatusEtapa.INSCRICOES_ABERTAS,
+        maxJogadores: 16,
+        totalInscritos: 16,
       });
       const etapaAtualizada = createEtapaFixture({
         status: StatusEtapa.INSCRICOES_ENCERRADAS,
@@ -557,6 +560,74 @@ describe("EtapaService", () => {
       await expect(
         etapaService.encerrarInscricoes(TEST_ETAPA_ID, TEST_ARENA_ID)
       ).rejects.toThrow("Etapa não está com inscrições abertas");
+    });
+
+    it("não encerra se os inscritos não fecham o formato", async () => {
+      mockEtapaRepository.buscarPorIdEArena.mockResolvedValue(
+        createEtapaFixture({
+          status: StatusEtapa.INSCRICOES_ABERTAS,
+          formato: FormatoEtapa.REI_DA_PRAIA,
+          maxJogadores: 16,
+          totalInscritos: 10,
+        })
+      );
+
+      await expect(
+        etapaService.encerrarInscricoes(TEST_ETAPA_ID, TEST_ARENA_ID)
+      ).rejects.toThrow(new BadRequestError(
+        "Rei da Praia precisa de um número de jogadores múltiplo de 4. Inscritos: 10. Válidos: 8 ou 12."
+      ));
+      expect(mockEtapaRepository.atualizarStatus).not.toHaveBeenCalled();
+      expect(mockEtapaRepository.atualizar).not.toHaveBeenCalled();
+    });
+
+    it("com menos inscritos que o máximo, ajusta o máximo ao encerrar", async () => {
+      mockEtapaRepository.buscarPorIdEArena.mockResolvedValue(
+        createEtapaFixture({
+          status: StatusEtapa.INSCRICOES_ABERTAS,
+          maxJogadores: 16,
+          totalInscritos: 12,
+        })
+      );
+      mockEtapaRepository.atualizar.mockResolvedValue(
+        createEtapaFixture({
+          status: StatusEtapa.INSCRICOES_ENCERRADAS,
+          maxJogadores: 12,
+          totalInscritos: 12,
+        })
+      );
+
+      const result = await etapaService.encerrarInscricoes(
+        TEST_ETAPA_ID,
+        TEST_ARENA_ID
+      );
+
+      expect(mockEtapaRepository.atualizar).toHaveBeenCalledWith(TEST_ETAPA_ID, {
+        status: StatusEtapa.INSCRICOES_ENCERRADAS,
+        maxJogadores: 12,
+      });
+      expect(mockEtapaRepository.atualizarStatus).not.toHaveBeenCalled();
+      expect(result.maxJogadores).toBe(12);
+    });
+
+    it("etapa mista com gêneros desiguais não encerra", async () => {
+      mockEtapaRepository.buscarPorIdEArena.mockResolvedValue(
+        createEtapaFixture({
+          status: StatusEtapa.INSCRICOES_ABERTAS,
+          genero: GeneroJogador.MISTO,
+          maxJogadores: 16,
+          totalInscritos: 8,
+        })
+      );
+      mockInscricaoRepository.buscarConfirmadas.mockResolvedValue([
+        ...Array.from({ length: 5 }, () => ({ jogadorGenero: GeneroJogador.MASCULINO })),
+        ...Array.from({ length: 3 }, () => ({ jogadorGenero: GeneroJogador.FEMININO })),
+      ] as never);
+
+      await expect(
+        etapaService.encerrarInscricoes(TEST_ETAPA_ID, TEST_ARENA_ID)
+      ).rejects.toThrow(/mesmo número de homens e mulheres/);
+      expect(mockEtapaRepository.atualizar).not.toHaveBeenCalled();
     });
   });
 

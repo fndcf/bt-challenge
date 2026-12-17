@@ -165,6 +165,27 @@ describe("useEtapaInscricoes", () => {
       );
     });
 
+    it("avisa na confirmação que a etapa passa a ter só os inscritos", async () => {
+      const mensagem = async (etapa: typeof mockEtapa) => {
+        confirmarMock.mockClear();
+        const { result } = renderHook(() =>
+          useEtapaInscricoes({ etapa, onSuccess: mockOnSuccess })
+        );
+        await act(async () => {
+          await result.current.handleEncerrarInscricoes();
+        });
+        return confirmarMock.mock.calls[0][0].mensagem as string;
+      };
+
+      // 16 de 32
+      expect(await mensagem(mockEtapa)).toContain(
+        "A etapa está configurada para 32 jogadores e tem 16 inscritos. Ao encerrar, ela passa a ter 16 jogadores."
+      );
+      expect(
+        await mensagem({ ...mockEtapa, maxJogadores: 16 })
+      ).not.toContain("configurada para");
+    });
+
     it("não deve encerrar quando cancelado", async () => {
       confirmarMock.mockResolvedValue(false);
 

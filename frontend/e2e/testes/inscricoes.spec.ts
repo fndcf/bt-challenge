@@ -81,16 +81,34 @@ test.describe("Inscrições", () => {
     await expect(inscrito(page, b.nome)).toBeVisible();
   });
 
-  test("encerra as inscrições e libera gerar chaves", async ({ page, api, demo }) => {
+  test("encerra com vagas sobrando, ajusta a etapa e libera gerar chaves", async ({ page, api, demo }) => {
     const etapa = await etapaAberta(api, { maxJogadores: 8 });
     await api.post(`/etapas/${etapa.id}/inscrever-lote`, {
       jogadorIds: demo.jogadores.masculinos.slice(0, 6).map((j) => j.id),
     });
 
     await page.goto(`/admin/etapas/${etapa.id}`);
-    await clicarEConfirmar(page, "Encerrar Inscrições", /Encerrar|Confirmar/);
+    await page.getByRole("button", { name: "Encerrar Inscrições" }).click();
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo).toContainText("Ao encerrar, ela passa a ter 6 jogadores.");
+    await dialogo.getByRole("button", { name: "Encerrar Inscrições" }).click();
+    await expect(dialogo).toBeHidden();
 
-    await expect(page.getByRole("button", { name: "Gerar Chaves" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Gerar Chaves" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Inscrever Jogador" })).toHaveCount(0);
+  });
+
+  test("não deixa encerrar com inscritos que não fecham o formato", async ({ page, api, demo }) => {
+    const etapa = await etapaAberta(api, { maxJogadores: 8 });
+    await api.post(`/etapas/${etapa.id}/inscrever-lote`, {
+      jogadorIds: demo.jogadores.masculinos.slice(0, 5).map((j) => j.id),
+    });
+
+    await page.goto(`/admin/etapas/${etapa.id}`);
+
+    await expect(page.getByRole("button", { name: "Encerrar Inscrições" })).toBeDisabled();
+    await expect(
+      page.getByText("Dupla Fixa precisa de um número par de jogadores. Inscritos: 5.")
+    ).toBeVisible();
   });
 });

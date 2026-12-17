@@ -23,6 +23,8 @@ import { getRegras } from "../models/RegrasFormato";
 import { Inscricao, StatusInscricao } from "../models/Inscricao";
 import { GeneroJogador } from "../models/Jogador";
 import logger from "../utils/logger";
+import { BadRequestError } from "../utils/errors";
+import { validarInscritosParaEncerrar } from "../utils/encerrarInscricoes";
 
 // Interfaces dos repositories
 import { IEtapaRepository } from "../repositories/interfaces/IEtapaRepository";
@@ -787,15 +789,43 @@ export class EtapaService {
         throw new Error("Etapa não está com inscrições abertas");
       }
 
-      const etapaAtualizada = await this.etapaRepository.atualizarStatus(
-        id,
-        StatusEtapa.INSCRICOES_ENCERRADAS
-      );
+      // Mista: as duplas e equipes saem de 1 homem + 1 mulher
+      const contarGeneros =
+        getRegras(etapa.formato).mistoDivideVagas &&
+        etapa.genero === GeneroJogador.MISTO;
+      const generos = contarGeneros
+        ? await this.contarInscritosPorGenero(id, arenaId)
+        : {};
+
+      const problema = validarInscritosParaEncerrar({
+        formato: etapa.formato,
+        totalInscritos: etapa.totalInscritos,
+        varianteSuperX: etapa.varianteSuperX,
+        varianteTeams: etapa.varianteTeams,
+        ...generos,
+      });
+      if (problema) {
+        throw new BadRequestError(problema);
+      }
+
+      // Fechou com menos que o previsto: a etapa passa a ter os inscritos que
+      // tem, e as chaves podem ser geradas sem editar a etapa antes
+      const ajustarMaximo = etapa.totalInscritos < etapa.maxJogadores;
+      const etapaAtualizada = ajustarMaximo
+        ? await this.etapaRepository.atualizar(id, {
+            status: StatusEtapa.INSCRICOES_ENCERRADAS,
+            maxJogadores: etapa.totalInscritos,
+          })
+        : await this.etapaRepository.atualizarStatus(
+            id,
+            StatusEtapa.INSCRICOES_ENCERRADAS
+          );
 
       logger.info("Inscrições encerradas", {
         etapaId: id,
         nome: etapa.nome,
         totalInscritos: etapa.totalInscritos,
+        ...(ajustarMaximo && { maxJogadoresAnterior: etapa.maxJogadores }),
         arenaId,
       });
 
@@ -811,6 +841,22 @@ export class EtapaService {
       );
       throw error;
     }
+  }
+
+  private async contarInscritosPorGenero(
+    etapaId: string,
+    arenaId: string
+  ): Promise<{ masculinos: number; femininos: number }> {
+    const inscricoes = await this.inscricaoRepository.buscarConfirmadas(
+      etapaId,
+      arenaId
+    );
+    const contar = (genero: GeneroJogador) =>
+      inscricoes.filter((i) => i.jogadorGenero === genero).length;
+    return {
+      masculinos: contar(GeneroJogador.MASCULINO),
+      femininos: contar(GeneroJogador.FEMININO),
+    };
   }
 
   /**

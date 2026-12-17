@@ -150,7 +150,7 @@ describe("ActionsSection", () => {
     expect(acoes.onApagarChaves).toHaveBeenCalled();
   });
 
-  it("avisa os próximos valores válidos no Rei da Praia", () => {
+  it("não deixa encerrar o Rei da Praia fora do múltiplo de 4", () => {
     render(
       <ActionsSection
         {...acoes}
@@ -159,8 +159,46 @@ describe("ActionsSection", () => {
       />
     );
 
+    expect(screen.getByText("Encerrar Inscrições")).toBeDisabled();
     expect(
-      screen.getByText("Próximos valores válidos: 8 ou 12")
+      screen.getByText(
+        "Rei da Praia precisa de um número de jogadores múltiplo de 4. Inscritos: 10. Válidos: 8 ou 12."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("encerra com vagas sobrando avisando que a etapa diminui", () => {
+    render(
+      <ActionsSection
+        {...acoes}
+        etapa={etapa({ totalInscritos: 12, maxJogadores: 16 })}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Encerrar Inscrições"));
+
+    expect(acoes.onEncerrarInscricoes).toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        "A etapa está configurada para 16 jogadores e tem 12 inscritos. Se encerrar agora, ela passa a ter 12 jogadores."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("etapa mista com homens e mulheres desiguais não encerra", () => {
+    render(
+      <ActionsSection
+        {...acoes}
+        etapa={etapa({ genero: "misto", totalInscritos: 8 })}
+        inscricoes={[1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+          inscricao(n, n <= 5 ? "masculino" : "feminino")
+        )}
+      />
+    );
+
+    expect(screen.getByText("Encerrar Inscrições")).toBeDisabled();
+    expect(
+      screen.getByText(/mesmo número de homens e mulheres/)
     ).toBeInTheDocument();
   });
 });

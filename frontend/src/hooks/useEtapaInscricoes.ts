@@ -91,11 +91,20 @@ export const useEtapaInscricoes = ({
   const handleEncerrarInscricoes = useCallback(async () => {
     if (!etapa) return;
 
+    // O backend ajusta o máximo aos inscritos ao encerrar com vagas sobrando
+    const ajusteMaximo =
+      etapa.totalInscritos < etapa.maxJogadores
+        ? `\n\nA etapa está configurada para ${etapa.maxJogadores} jogadores e tem ` +
+          `${etapa.totalInscritos} inscritos. Ao encerrar, ela passa a ter ` +
+          `${etapa.totalInscritos} jogadores.`
+        : "";
+
     const confirmou = await confirmar({
       titulo: "Encerrar Inscrições",
       mensagem:
         `Deseja encerrar as inscrições para "${etapa.nome}"?\n\n` +
-        `Após encerrar, novos jogadores não poderão se inscrever.`,
+        `Após encerrar, novos jogadores não poderão se inscrever.` +
+        ajusteMaximo,
       textoConfirmar: "Encerrar Inscrições",
     });
 

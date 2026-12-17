@@ -131,6 +131,23 @@ test.describe("Formação manual", () => {
     await expect(page.getByRole("table", { name: "Classificação do Grupo A" })).toBeVisible();
   });
 
+  test("'Montar Duplas' leva até a aba de duplas manuais", { tag: "@p1" }, async ({ page, api, demo }) => {
+    const etapa = await criarEtapa(
+      api,
+      { nome: nomeUnico("E2E Montar Duplas"), formato: "dupla_fixa", tipoFormacaoDupla: "manual", jogadoresPorGrupo: 3, genero: "feminino" },
+      demo.jogadores.femininos.slice(0, 12)
+    );
+
+    await page.goto(`/admin/etapas/${etapa.id}`);
+    // Na formação manual não existe "Gerar Chaves" aqui: as chaves saem da aba
+    await expect(page.getByRole("button", { name: "Gerar Chaves", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Montar Duplas" }).click();
+
+    await expect(page.getByRole("tab", { name: "Duplas Manuais" })).toHaveAttribute("aria-selected", "true");
+    // A tela rola até o começo da aba
+    await expect(page.getByText(/Formação Manual - 6 duplas/)).toBeInViewport();
+  });
+
   test("marca duplas cabeça de chave e cada uma fica num grupo", { tag: "@p1" }, async ({ page, api, demo }) => {
     // 12 jogadoras = 6 duplas = 2 grupos: até 2 cabeças
     const jogadoras = demo.jogadores.femininos.slice(0, 12);

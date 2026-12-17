@@ -170,9 +170,13 @@ const DetalhesEtapa: React.FC = () => {
   };
 
   const gerarChaves = async () => {
-    // Formação manual: o admin monta as duplas (aba) ou as equipes (modal)
+    // Formação manual: o admin monta as duplas (aba) ou as equipes (modal).
+    // Na aba, rola até ela: se já estava aberta, só trocar a aba não muda nada na tela
     if (isFormacaoManualDupla) {
       setAbaAtiva("duplas-manuais");
+      setTimeout(() => {
+        tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
     } else if (isFormacaoManual) {
       setModalFormacaoManualAberto(true);
     } else {
@@ -234,12 +238,14 @@ const DetalhesEtapa: React.FC = () => {
         {/* Ações Administrativas */}
         <ActionsSection
           etapa={etapa}
+          inscricoes={etapa.inscricoes}
           isReiDaPraia={isReiDaPraia}
           isSuperX={isSuperX}
           isTeams={isTeams}
           onAbrirInscricoes={handleAbrirInscricoes}
           onEncerrarInscricoes={handleEncerrarInscricoes}
           onGerarChaves={gerarChaves}
+          textoGerar={isFormacaoManualDupla ? "Montar Duplas" : undefined}
           onApagarChaves={() => setModalConfirmacaoAberto(true)}
           onVerChaves={() => {
             setAbaAtiva("chaves");
