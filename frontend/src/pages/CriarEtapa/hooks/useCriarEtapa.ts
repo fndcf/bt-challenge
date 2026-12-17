@@ -632,6 +632,16 @@ export const useCriarEtapa = (): UseCriarEtapaReturn => {
             setLoading(false);
             return;
           }
+          // "Mesmo Nível" precisa saber qual nível (Balanceado e Manual não)
+          if (
+            (formData.tipoFormacaoDupla ?? TipoFormacaoDupla.MESMO_NIVEL) ===
+              TipoFormacaoDupla.MESMO_NIVEL &&
+            !formData.nivel
+          ) {
+            setError("Dupla Fixa com formação 'Mesmo Nível': selecione o nível dos jogadores");
+            setLoading(false);
+            return;
+          }
         }
 
         // Validar nome
@@ -712,8 +722,8 @@ export const useCriarEtapa = (): UseCriarEtapaReturn => {
           delete dadosFormatados.varianteSuperX;
           delete dadosFormatados.varianteTeams;
           delete dadosFormatados.tipoFormacaoEquipe;
-          // Se for balanceado, não precisa de nível obrigatório
-          if (dadosFormatados.tipoFormacaoDupla === TipoFormacaoDupla.BALANCEADO && !formData.nivel) {
+          // Balanceado e Manual: sem nível = todos os níveis
+          if (dadosFormatados.tipoFormacaoDupla !== TipoFormacaoDupla.MESMO_NIVEL && !formData.nivel) {
             delete dadosFormatados.nivel;
           }
         }

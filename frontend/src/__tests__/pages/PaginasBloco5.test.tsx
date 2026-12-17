@@ -166,23 +166,26 @@ describe("Criar etapa: nível e prévia", () => {
     onLocalChange: nada,
   };
 
-  it("nível é obrigatório na Dupla Fixa e opcional na balanceada", () => {
-    const { rerender } = render(
-      <InformacoesBasicas {...props} formato={FormatoEtapa.DUPLA_FIXA} />
-    );
+  it("nível é obrigatório na Dupla Fixa por mesmo nível", () => {
+    render(<InformacoesBasicas {...props} formato={FormatoEtapa.DUPLA_FIXA} />);
     expect(screen.getByLabelText(/Nível/)).toBeRequired();
     expect(screen.queryByText("Todos os níveis")).not.toBeInTheDocument();
-
-    rerender(
-      <InformacoesBasicas
-        {...props}
-        formato={FormatoEtapa.DUPLA_FIXA}
-        tipoFormacaoDupla={TipoFormacaoDupla.BALANCEADO}
-      />
-    );
-    expect(screen.getByLabelText(/Nível/)).not.toBeRequired();
-    expect(screen.getByText("Todos os níveis")).toBeInTheDocument();
   });
+
+  it.each([TipoFormacaoDupla.BALANCEADO, TipoFormacaoDupla.MANUAL])(
+    "Dupla Fixa %s aceita todos os níveis",
+    (tipoFormacaoDupla) => {
+      render(
+        <InformacoesBasicas
+          {...props}
+          formato={FormatoEtapa.DUPLA_FIXA}
+          tipoFormacaoDupla={tipoFormacaoDupla}
+        />
+      );
+      expect(screen.getByLabelText(/Nível/)).not.toBeRequired();
+      expect(screen.getByText("Todos os níveis")).toBeInTheDocument();
+    }
+  );
 
   it("misto só em Teams e Dupla Fixa", () => {
     const { rerender } = render(

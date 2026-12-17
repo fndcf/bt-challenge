@@ -33,6 +33,15 @@ test.describe("Criar etapa", { tag: "@smoke" }, () => {
     await criarEConferir(page, "Dupla Fixa", nome);
   });
 
+  test("cria etapa de Dupla Fixa manual para todos os níveis", async ({ page }) => {
+    const nome = nomeUnico("E2E DF Manual");
+    await preencherNovaEtapa(page, { formato: "Dupla Fixa", nome });
+    await page.getByRole("combobox", { name: /^Tipo de Formação de Duplas/ }).selectOption("manual");
+    await page.getByRole("combobox", { name: /^Nível da Etapa/ }).selectOption({ label: "Todos os níveis" });
+
+    await criarEConferir(page, "Dupla Fixa", nome);
+  });
+
   test("cria etapa de Rei da Praia", async ({ page }) => {
     const nome = nomeUnico("E2E Rei da Praia");
     await preencherNovaEtapa(page, { formato: "Rei da Praia", nome });

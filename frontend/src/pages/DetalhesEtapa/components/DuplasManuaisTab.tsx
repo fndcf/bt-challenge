@@ -17,6 +17,11 @@ import { getMensagemErro } from "@/utils/erro";
 interface DuplasManuaisTabProps {
   inscricoes: Inscricao[];
   isMisto?: boolean;
+  /**
+   * Inscrições abertas: a lista (e a quantidade de duplas) ainda pode mudar
+   * e o backend só gera chaves com elas encerradas. Nada pode ser montado.
+   */
+  inscricoesAbertas?: boolean;
   onConfirm: (
     formacoes: { jogador1Id: string; jogador2Id: string }[]
   ) => Promise<void>;
@@ -27,6 +32,7 @@ const JOGADORES_POR_DUPLA = 2;
 export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
   inscricoes,
   isMisto = false,
+  inscricoesAbertas = false,
   onConfirm,
 }) => {
   const confirmadas = useMemo(
@@ -101,10 +107,17 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
 
   return (
     <Cartao>
-      <Alert title={`Formação Manual - ${numDuplas} duplas de 2 jogadores`}>
-        Clique nos jogadores disponíveis para adicioná-los a uma dupla.
-        {isMisto && " Cada dupla deve ter 1 jogador masculino e 1 feminino."}
-      </Alert>
+      {inscricoesAbertas ? (
+        <Alert variant="warning" title="Inscrições abertas">
+          Encerre as inscrições para montar as duplas. Até lá a lista de
+          inscritos, e a quantidade de duplas, ainda pode mudar.
+        </Alert>
+      ) : (
+        <Alert title={`Formação Manual - ${numDuplas} duplas de 2 jogadores`}>
+          Clique nos jogadores disponíveis para adicioná-los a uma dupla.
+          {isMisto && " Cada dupla deve ter 1 jogador masculino e 1 feminino."}
+        </Alert>
+      )}
 
       {error && (
         <div role="alert">
@@ -134,16 +147,20 @@ export const DuplasManuaisTab: React.FC<DuplasManuaisTabProps> = ({
         jogadores={disponiveis}
         isMisto={isMisto}
         onEscolher={adicionarJogador}
-        desabilitado={todasCompletas}
+        desabilitado={todasCompletas || inscricoesAbertas}
       />
 
       <AcoesChaves>
-        <Button variant="secondary" onClick={limparTudo} disabled={loading}>
+        <Button
+          variant="secondary"
+          onClick={limparTudo}
+          disabled={loading || inscricoesAbertas}
+        >
           Limpar Tudo
         </Button>
         <Button
           onClick={handleConfirm}
-          disabled={!todasCompletas || loading}
+          disabled={!todasCompletas || loading || inscricoesAbertas}
           loading={loading}
         >
           {loading ? "Gerando..." : "Confirmar Duplas e Gerar Chaves"}

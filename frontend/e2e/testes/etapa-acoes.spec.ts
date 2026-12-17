@@ -107,6 +107,31 @@ test.describe("Formação manual", () => {
     await expect(page.getByRole("table", { name: "Classificação do Grupo A" })).toBeVisible();
   });
 
+  test("não deixa montar duplas com as inscrições abertas", { tag: "@p1" }, async ({ page, api, demo }) => {
+    const jogadoras = demo.jogadores.femininos.slice(0, 6);
+    const etapa = await criarEtapa(
+      api,
+      {
+        nome: nomeUnico("E2E Duplas Abertas"),
+        formato: "dupla_fixa",
+        tipoFormacaoDupla: "manual",
+        jogadoresPorGrupo: 3,
+        genero: "feminino",
+        maxJogadores: 8, // não lota: inscrições continuam abertas
+      },
+      jogadoras
+    );
+
+    await page.goto(`/admin/etapas/${etapa.id}`);
+    await page.getByRole("tab", { name: "Duplas Manuais" }).click();
+
+    await expect(page.getByText(/Encerre as inscrições para montar as duplas/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: new RegExp(`^${jogadoras[0].nome}`) }).filter({ visible: true }).first()
+    ).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Confirmar Duplas e Gerar Chaves" })).toBeDisabled();
+  });
+
   test("monta as equipes manualmente", { tag: "@p1" }, async ({ page, api, demo }) => {
     const jogadores = demo.jogadores.masculinos.slice(0, 8);
     const etapa = await criarEtapa(

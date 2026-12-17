@@ -68,10 +68,12 @@ export const InformacoesBasicas: React.FC<InformacoesBasicasProps> = ({
   const isDuplaFixa = formato === FormatoEtapa.DUPLA_FIXA;
   const permiteMisto = isTeams || isDuplaFixa;
 
-  // Nível obrigatório: Dupla Fixa (exceto Balanceado) e TEAMS com Mesmo Nível.
-  // Nos demais casos a etapa pode aceitar todos os níveis.
+  // Nível obrigatório só na formação por Mesmo Nível (duplas ou equipes).
+  // Balanceado e Manual podem aceitar todos os níveis.
   const nivelObrigatorio =
-    (isDuplaFixa && tipoFormacaoDupla !== TipoFormacaoDupla.BALANCEADO) ||
+    (isDuplaFixa &&
+      (tipoFormacaoDupla ?? TipoFormacaoDupla.MESMO_NIVEL) ===
+        TipoFormacaoDupla.MESMO_NIVEL) ||
     (isTeams && tipoFormacaoEquipe === TipoFormacaoEquipe.MESMO_NIVEL);
 
   return (

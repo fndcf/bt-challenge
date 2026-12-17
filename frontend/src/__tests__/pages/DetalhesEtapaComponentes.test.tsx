@@ -285,6 +285,20 @@ describe("DuplasManuaisTab", () => {
     );
   });
 
+  it("com inscrições abertas não deixa montar nem confirmar", () => {
+    render(
+      <DuplasManuaisTab
+        inscricoes={[1, 2, 3, 4].map((n) => inscricao(n))}
+        inscricoesAbertas
+        onConfirm={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Encerre as inscrições para montar as duplas/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Jogador 1/ })).toBeDisabled();
+    expect(screen.getByText("Confirmar Duplas e Gerar Chaves").closest("button")).toBeDisabled();
+  });
+
   it("remover devolve o jogador à lista e libera a vaga", () => {
     render(
       <DuplasManuaisTab
