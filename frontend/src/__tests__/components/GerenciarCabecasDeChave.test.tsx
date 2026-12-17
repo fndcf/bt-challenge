@@ -483,57 +483,33 @@ describe("GerenciarCabecasDeChave", () => {
   });
 
   describe("limite de cabeças", () => {
-    it("deve mostrar alerta quando limite é atingido ao adicionar", async () => {
-
-      // Já tem 8 cabeças (limite para 4 grupos)
-      const cabecasCheias = Array.from({ length: 8 }, (_, i) => ({
-        id: `cab-${i}`,
-        jogadorId: `jog-${i}`,
-        jogadorNome: `Jogador ${i}`,
-        ordem: i + 1,
-        arenaId: "arena-1",
-        etapaId: "etapa-1",
-      }));
-
-      mockListarAtivas.mockResolvedValue(cabecasCheias);
-
-      // Adiciona mais inscrições para ter alguém não selecionado
-      const maisInscricoes = [
-        ...mockInscricoes,
-        {
-          id: "insc-extra",
-          jogadorId: "jog-extra",
-          jogadorNome: "Jogador Extra",
-          jogadorNivel: "avancado",
-          etapaId: "etapa-1",
-          status: "confirmada",
-        },
-      ];
-
+    it("no limite, não deixa marcar outro; desmarcar libera de novo", async () => {
+      // Rei da Praia com 8 inscritos = 2 grupos: até 2 cabeças
       render(
-        <GerenciarCabecasDeChave {...defaultProps} inscricoes={maisInscricoes} />
+        <GerenciarCabecasDeChave
+          {...defaultProps}
+          formato={FormatoEtapa.REI_DA_PRAIA}
+          totalInscritos={8}
+        />
       );
+      const caixa = (nome: string) =>
+        screen.getByText(nome).closest("label")!.querySelector("input")!;
+      await waitFor(() => expect(screen.getByText("João Silva")).toBeInTheDocument());
 
-      await waitFor(() => {
-        expect(screen.getByText("Jogador Extra")).toBeInTheDocument();
-      });
+      fireEvent.click(caixa("João Silva"));
+      fireEvent.click(caixa("Maria Santos"));
 
-      // Seleciona o jogador extra
-      fireEvent.click(screen.getByText("Jogador Extra"));
+      // As outras travam e aparece o aviso
+      expect(caixa("Pedro Oliveira")).toBeDisabled();
+      expect(caixa("Ana Costa")).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Limite de 2 cabeça(s) atingido");
+      // As marcadas continuam livres para desmarcar
+      expect(caixa("João Silva")).toBeEnabled();
 
-      // Deve aparecer o botão de adicionar
-      await waitFor(() => {
-        expect(screen.getByText("Adicionar Selecionados")).toBeInTheDocument();
-      });
+      fireEvent.click(caixa("João Silva"));
 
-      // Tenta adicionar - deve mostrar alerta de limite
-      fireEvent.click(screen.getByText("Adicionar Selecionados"));
-
-      await waitFor(() => {
-        expect(avisarMock).toHaveBeenCalledWith(
-          expect.stringContaining("Limite atingido"), "warning"
-      );
-      });
+      expect(caixa("Pedro Oliveira")).toBeEnabled();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     });
   });

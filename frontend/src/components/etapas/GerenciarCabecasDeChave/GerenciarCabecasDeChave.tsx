@@ -95,7 +95,12 @@ const Grade = styled.div`
   gap: ${theme.spacing[2]};
 `;
 
-const Jogador = styled.label<{ $selecionado: boolean; $cabeca: boolean }>`
+const Jogador = styled.label<{
+  $selecionado: boolean;
+  $cabeca: boolean;
+  $bloqueado?: boolean;
+}>`
+  opacity: ${({ $bloqueado }) => ($bloqueado ? 0.55 : 1)};
   display: flex;
   align-items: center;
   gap: ${theme.spacing[3]};
@@ -110,7 +115,8 @@ const Jogador = styled.label<{ $selecionado: boolean; $cabeca: boolean }>`
       : $cabeca
       ? superficie.fundoAlternativo
       : superficie.fundo};
-  cursor: ${({ $cabeca }) => ($cabeca ? "default" : "pointer")};
+  cursor: ${({ $cabeca, $bloqueado }) =>
+    $bloqueado ? "not-allowed" : $cabeca ? "default" : "pointer"};
 
   input {
     flex-shrink: 0;
@@ -206,6 +212,9 @@ export const GerenciarCabecasDeChave: React.FC<Props> = ({
   if (!Array.isArray(inscricoes) || inscricoes.length === 0) {
     return null;
   }
+
+  // Já adicionados + marcados agora: no limite, não deixa marcar outro
+  const limiteAtingido = cabecas.length + selecionados.size >= limite;
 
   const inicio = (pagina - 1) * ITENS_POR_PAGINA;
   const daPagina = inscricoes.slice(inicio, inicio + ITENS_POR_PAGINA);
@@ -384,18 +393,25 @@ export const GerenciarCabecasDeChave: React.FC<Props> = ({
       {!readOnly && (
         <div>
           <ListaTitulo>Selecione Jogadores como Cabeças:</ListaTitulo>
+          {limiteAtingido && (
+            <Subtitulo role="status">
+              {`Limite de ${limite} cabeça(s) atingido. Desmarque um jogador para escolher outro.`}
+            </Subtitulo>
+          )}
           <Grade>
             {daPagina.map((inscricao) => {
               const cabeca = cabecas.find(
                 (c) => c.jogadorId === inscricao.jogadorId
               );
               const selecionado = selecionados.has(inscricao.jogadorId);
+              const bloqueado = !cabeca && !selecionado && limiteAtingido;
 
               return (
                 <Jogador
                   key={inscricao.id}
                   $selecionado={selecionado}
                   $cabeca={!!cabeca}
+                  $bloqueado={bloqueado}
                 >
                   {cabeca ? (
                     <Badge formato={formato}>{`#${cabeca.ordem}`}</Badge>
@@ -403,6 +419,7 @@ export const GerenciarCabecasDeChave: React.FC<Props> = ({
                     <input
                       type="checkbox"
                       checked={selecionado}
+                      disabled={bloqueado}
                       onChange={() => alternarSelecao(inscricao.jogadorId)}
                     />
                   )}

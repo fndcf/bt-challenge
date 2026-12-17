@@ -85,6 +85,30 @@ test.describe("Cabeças de chave", () => {
   });
 });
 
+test.describe("Cabeças de chave - limite", () => {
+  test("no limite, as outras caixas travam", { tag: "@p1" }, async ({ page, api, demo }) => {
+    // Rei da Praia com 8 jogadores = 2 grupos: até 2 cabeças
+    const etapa = await criarEtapa(
+      api,
+      { nome: nomeUnico("E2E Limite Cabeças"), formato: "rei_da_praia" },
+      demo.jogadores.masculinos.slice(0, 8)
+    );
+
+    await page.goto(`/admin/etapas/${etapa.id}`);
+    await page.getByRole("tab", { name: "Cabeças de Chave" }).click();
+    const caixas = page.getByRole("main").getByRole("checkbox");
+    await expect(caixas).toHaveCount(8);
+    await caixas.nth(0).check();
+    await caixas.nth(1).check();
+
+    await expect(page.getByRole("status")).toContainText("Limite de 2 cabeça(s) atingido");
+    for (let i = 2; i < 8; i++) await expect(caixas.nth(i)).toBeDisabled();
+
+    await caixas.nth(0).uncheck();
+    await expect(caixas.nth(5)).toBeEnabled();
+  });
+});
+
 test.describe("Formação manual", () => {
   test("monta as duplas manualmente e gera as chaves", { tag: "@p1" }, async ({ page, api, demo }) => {
     const jogadoras = demo.jogadores.femininos.slice(0, 6);
