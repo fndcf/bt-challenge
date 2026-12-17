@@ -6,7 +6,7 @@ import React, { useState } from "react";
 import { X } from "lucide-react";
 import styled from "styled-components";
 import { SeloGenero } from "@/components/jogadores/Genero";
-import { Button, EmptyState, IconButton, Pagination } from "@/components/ui";
+import { Alert, Button, EmptyState, IconButton, Pagination } from "@/components/ui";
 import { theme } from "@/styles/theme";
 import { Etapa, Inscricao } from "@/types/etapa";
 import { GeneroJogador } from "@/types/jogador";
@@ -121,7 +121,11 @@ export const InscricoesTab: React.FC<InscricoesTabProps> = ({
   const podeInscrever =
     etapa.status === "inscricoes_abertas" &&
     etapa.totalInscritos < etapa.maxJogadores;
-  const podeEditar = etapa.status !== "finalizada" && !etapa.chavesGeradas;
+  // Encerrar confere os inscritos contra o formato: remover só com as
+  // inscrições abertas (reabre, remove e encerra de novo)
+  const podeEditar = etapa.status === "inscricoes_abertas";
+  const reabrirParaRemover =
+    etapa.status === "inscricoes_encerradas" && !etapa.chavesGeradas;
   const isMisto = etapa.genero === GeneroJogador.MISTO;
 
   const inicio = (pagina - 1) * ITENS_POR_PAGINA;
@@ -173,6 +177,12 @@ export const InscricoesTab: React.FC<InscricoesTabProps> = ({
   return (
     <Conteudo>
       {botaoInscrever && <div>{botaoInscrever}</div>}
+
+      {reabrirParaRemover && (
+        <Alert>
+          Inscrições encerradas. Para remover jogadores, reabra as inscrições.
+        </Alert>
+      )}
 
       {podeEditar && (
         <Barra>

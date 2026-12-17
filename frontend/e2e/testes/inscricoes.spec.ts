@@ -96,6 +96,10 @@ test.describe("Inscrições", () => {
 
     await expect(page.getByRole("button", { name: "Gerar Chaves" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Inscrever Jogador" })).toHaveCount(0);
+
+    // Encerrada, a lista não remove ninguém: precisa reabrir
+    await expect(page.getByText("Para remover jogadores, reabra as inscrições.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Cancelar inscrição de/ })).toHaveCount(0);
   });
 
   test("não deixa encerrar com inscritos que não fecham o formato", async ({ page, api, demo }) => {

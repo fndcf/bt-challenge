@@ -45,8 +45,13 @@ export async function clicarEConfirmar(page: Page, botao: string | RegExp, confi
 /** Confirmação destrutiva (ConfirmacaoAcao): digita a palavra e confirma */
 export async function confirmarComPalavra(page: Page, palavra: string, botao: string | RegExp) {
   const dialogo = page.getByRole("dialog");
-  await dialogo.getByRole("textbox").fill(palavra);
-  await dialogo.getByRole("button", { name: botao }).click();
+  const confirmar = dialogo.getByRole("button", { name: botao });
+  // O modal limpa o campo ao abrir; digitado cedo demais, o texto some
+  await expect(async () => {
+    await dialogo.getByRole("textbox").fill(palavra);
+    await expect(confirmar).toBeEnabled({ timeout: 1000 });
+  }).toPass();
+  await confirmar.click();
   await expect(dialogo).toBeHidden();
 }
 

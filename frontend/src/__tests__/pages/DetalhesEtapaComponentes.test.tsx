@@ -266,7 +266,7 @@ describe("InscricoesTab", () => {
     render(
       <InscricoesTab
         {...props}
-        etapa={etapa({ chavesGeradas: true })}
+        etapa={etapa({ status: StatusEtapa.CHAVES_GERADAS, chavesGeradas: true })}
         inscricoes={[inscricao(1)]}
       />
     );
@@ -274,6 +274,29 @@ describe("InscricoesTab", () => {
     expect(screen.getByText("Jogador 1")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Inscrever Jogador")).not.toBeInTheDocument();
+    expect(screen.queryByText(/reabra as inscrições/)).not.toBeInTheDocument();
+  });
+
+  it("com inscrições encerradas não remove: pede para reabrir", () => {
+    render(
+      <InscricoesTab
+        {...props}
+        etapa={etapa({ status: StatusEtapa.INSCRICOES_ENCERRADAS })}
+        inscricoes={[inscricao(1), inscricao(2)]}
+      />
+    );
+
+    expect(screen.getByText("Jogador 1")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Cancelar inscrição de Jogador 1")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Excluir Selecionados")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Inscrições encerradas. Para remover jogadores, reabra as inscrições."
+      )
+    ).toBeInTheDocument();
   });
 
   it("mostra o gênero só em etapa mista", () => {

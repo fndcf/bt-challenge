@@ -518,6 +518,14 @@ export class EtapaService {
       );
     }
 
+    // Encerrar conferiu os inscritos contra o formato; tirar alguém depois
+    // desfaria essa conta. Para remover, reabre e encerra de novo.
+    if (etapa.status !== StatusEtapa.INSCRICOES_ABERTAS) {
+      throw new BadRequestError(
+        "Inscrições encerradas: reabra as inscrições para remover jogadores"
+      );
+    }
+
     // Buscar todas as inscrições em UMA única query (getAll)
     const inscricoesValidas = await this.inscricaoRepository.buscarPorIds(
       inscricaoIds,

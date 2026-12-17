@@ -1246,6 +1246,21 @@ describe("EtapaService", () => {
         etapaService.cancelarInscricoesEmLote(["i1"], TEST_ETAPA_ID, TEST_ARENA_ID)
       ).rejects.toThrow("Não é possível cancelar inscrições após geração de chaves");
     });
+
+    it("com inscrições encerradas não cancela: precisa reabrir", async () => {
+      mockEtapaRepository.buscarPorIdEArena.mockResolvedValue(
+        createEtapaFixture({ status: StatusEtapa.INSCRICOES_ENCERRADAS })
+      );
+
+      await expect(
+        etapaService.cancelarInscricoesEmLote(["i1"], TEST_ETAPA_ID, TEST_ARENA_ID)
+      ).rejects.toThrow(
+        new BadRequestError(
+          "Inscrições encerradas: reabra as inscrições para remover jogadores"
+        )
+      );
+      expect(mockInscricaoRepository.buscarPorIds).not.toHaveBeenCalled();
+    });
   });
 
   describe("atualizar - recalcular grupos", () => {
